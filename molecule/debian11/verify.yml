@@ -11,3 +11,41 @@
       changed_when: false
       failed_when: __dbus_machine_id.stdout != '/etc/machine-id'
       when: ansible_facts.os_family == 'Debian'
+
+    - name: Check that the machine-id is empty
+      ansible.builtin.stat:
+        path: /etc/machine-id
+      register: __machine_id
+      failed_when: __machine_id.stat.size != 0
+
+    - name: Check that no host key is left in the image
+      ansible.builtin.find:
+        paths: /etc/ssh
+        patterns: "ssh_host_*"
+      register: __host_keys
+      failed_when: __host_keys.matched != 0
+
+    - name: Check that the service of the host keys is enabled
+      ansible.builtin.stat:
+        path: /etc/systemd/system/multi-user.target.wants/cleanpacker-hostkeys.service
+      register: __hostkeys_service
+      failed_when: not __hostkeys_service.stat.exists
+
+    - name: Check that the service of the boot entries is enabled
+      ansible.builtin.stat:
+        path: /etc/systemd/system/multi-user.target.wants/cleanpacker-boot-entries.service
+      register: __boot_entries_service
+      failed_when: not __boot_entries_service.stat.exists
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Generate the host keys as the first boot does
+      ansible.builtin.systemd_service:
+        name: cleanpacker-hostkeys.service
+        state: started
+      changed_when: false
+
+    - name: Check that the host keys are generated
+      ansible.builtin.stat:
+        path: /etc/ssh/ssh_host_ed25519_key
+      register: __new_host_key
+      failed_when: not __new_host_key.stat.exists

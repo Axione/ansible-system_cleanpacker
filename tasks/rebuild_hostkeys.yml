@@ -1,29 +1,31 @@
 ---
+# The keys are not generated here: they would be in the template, and shared by all its clones.
+# The service must be ready before the removal: without host keys, sshd does not start
+- name: "Install the service which generates the missing host keys at boot"
+  ansible.builtin.template:
+    src: cleanpacker-hostkeys.service.j2
+    dest: /etc/systemd/system/cleanpacker-hostkeys.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cleanpacker_hostkeys_service
+
+- name: "Enable the service which generates the missing host keys at boot"
+  ansible.builtin.systemd_service:
+    name: cleanpacker-hostkeys.service
+    enabled: true
+    daemon_reload: "{{ __cleanpacker_hostkeys_service is changed }}"
+
 - name: "Find all host keys"
   ansible.builtin.find:
     paths: /etc/ssh/
     patterns: "ssh_host_*"
-  register: ssh_host_keys
-  when: ansible_facts.distribution != 'Ubuntu'
+  register: __cleanpacker_hostkeys
 
 - name: "Remove hosts keys"
   ansible.builtin.file:
-    path: "{{ item['path'] }}"
+    path: "{{ item.path }}"
     state: absent
-  no_log: true
-  with_items: "{{ ssh_host_keys['files'] }}"
-  when: ansible_facts.distribution != 'Ubuntu'
-  notify:
-    - "Reconfig ssh"
-    - "Restart sshd"
-
-- name: "UBUNTU | Regenerate SSH host keys "
-  ansible.builtin.shell: "rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub && ssh-keygen -A"
-  changed_when: false
-  when: ansible_facts.distribution == 'Ubuntu'
-  notify:
-    - "Reconfig ssh"
-    - "Restart sshd"
-
-- name: "Flush handlers"
-  ansible.builtin.meta: flush_handlers
+  loop: "{{ __cleanpacker_hostkeys.files }}"
+  loop_control:
+    label: "{{ item.path }}"

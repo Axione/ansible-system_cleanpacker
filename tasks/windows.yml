@@ -1,0 +1,11 @@
+---
+# The sshd service generates the missing host keys each time it starts: each clone gets its own keys at first boot.
+# Nothing to do for the machine id: sysprep generates it, when the clone is customized
+- name: "WINDOWS | Remove hosts keys"
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    $keys = @(Get-ChildItem -Path 'C:\ProgramData\ssh' -Filter 'ssh_host_*' -File -ErrorAction SilentlyContinue)
+    $keys | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; "removed $($_.Name)" }
+  register: __cleanpacker_windows_hostkeys
+  changed_when: "'removed' in __cleanpacker_windows_hostkeys.stdout"
+  when: cleanpacker_rebuild_hostkeys | bool

@@ -1,0 +1,48 @@
+---
+# The boot entries are named <machine-id>-<kernel>.conf. With the id of the template, a clone would never remove them
+# with their kernel, and would add a second rescue kernel in /boot: a service renames them at first boot
+- name: "REDHAT | Read the machine-id of the template"
+  ansible.builtin.slurp:
+    src: /etc/machine-id
+  register: __cleanpacker_machine_id
+
+- name: "REDHAT | Create /var/lib/cleanpacker"
+  ansible.builtin.file:
+    path: /var/lib/cleanpacker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Already empty on a second run: keep the id of the first one
+- name: "REDHAT | Keep the machine-id of the template for the first boot"
+  ansible.builtin.copy:
+    content: "{{ __cleanpacker_machine_id.content | b64decode }}"
+    dest: /var/lib/cleanpacker/template-machine-id
+    owner: root
+    group: root
+    mode: "0644"
+  when: __cleanpacker_machine_id.content | b64decode | trim is match('^[0-9a-f]{32}$')
+
+- name: "REDHAT | Install the script which renames the boot entries"
+  ansible.builtin.template:
+    src: cleanpacker-boot-entries.sh.j2
+    dest: /usr/local/sbin/cleanpacker-boot-entries
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "REDHAT | Install the service which renames the boot entries at first boot"
+  ansible.builtin.template:
+    src: cleanpacker-boot-entries.service.j2
+    dest: /etc/systemd/system/cleanpacker-boot-entries.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: __cleanpacker_boot_entries_service
+
+- name: "REDHAT | Enable the service which renames the boot entries at first boot"
+  ansible.builtin.systemd_service:
+    name: cleanpacker-boot-entries.service
+    enabled: true
+    daemon_reload: "{{ __cleanpacker_boot_entries_service is changed }}"

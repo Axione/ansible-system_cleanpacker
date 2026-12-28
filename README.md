@@ -30,6 +30,7 @@ none
 | Rocky | 8, 9, 10 |
 | OracleLinux | 8, 9, 10 |
 | RedHat | 8, 9, 10 |
+| Windows | 2019, 2025 |
 
 ## Benchmark
 
@@ -68,7 +69,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `cleanpacker_rebuild_hostkeys` | `false` | Remove existing SSH host keys and regenerate fresh ones (`ssh-keygen -A` on Ubuntu, deletion + `dpkg-reconfigure openssh-server`/service restart on other distributions) — required so every machine cloned from the resulting image gets a unique host key. |
+| `cleanpacker_rebuild_hostkeys` | `false` | Remove the SSH host keys at the very end of the role. Each machine cloned from the image generates its own keys at first boot: with `cleanpacker-hostkeys.service` on Linux, with the `sshd` service itself on Windows. |
 
 ### Cloud-init
 
@@ -100,7 +101,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `cleanpacker_clean_machine_id` | `"false"` | Truncate `/etc/machine-id`, remove `/var/lib/dbus/machine-id`, and re-create it as a symlink to `/etc/machine-id` — ensures each clone generates its own unique machine ID on first boot. |
+| `cleanpacker_clean_machine_id` | `"false"` | Truncate `/etc/machine-id` and link `/var/lib/dbus/machine-id` to it: each clone generates its own machine ID at first boot. On RedHat family, `cleanpacker-boot-entries.service` then renames the boot entries of the clone (`/boot/loader/entries/<machine-id>-<kernel>.conf`). No effect on Windows, where sysprep does it. |
 | `cleanpacker_clean_consul_node_id` | `false` | If `/opt/consul/node-id` exists: stop the `consul` service and remove the file, so each clone registers with a fresh Consul node ID. |
 | `cleanpacker_change_root_max_age` | `""` | Maximum password age (days) set on the root account. Empty: not changed. Once the password has expired, the cron jobs of root can stop. A host on which `365` was already applied keeps it: set `99999` to remove the limit. |
 
@@ -124,6 +125,12 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 >
 > `cleanpacker_rebuild_hostkeys` and `cleanpacker_clean_machine_id` are the two options you almost always want enabled before sealing a template image — without them, every VM cloned from it will share the same SSH host keys and/or machine ID.
 >
+> With these two options, run the role last and do not start the image again before cloning it: it would get its own keys and machine ID, shared by the next clones. Run the role again in this case. Never enable them on a machine in use.
+>
+> Debian and Ubuntu do not generate missing host keys at boot, neither does the RedHat family when cloud-init is enabled: `sshd` would not start. This is why the role installs `cleanpacker-hostkeys.service`, which does nothing when there are keys.
+>
+> On Windows, only `cleanpacker_rebuild_hostkeys` has an effect.
+>
 > `cleanpacker_disable_services` only acts on Ubuntu 22 and later; it has no effect on other distributions or older Ubuntu releases.
 >
 > `cleanpacker_hypervisor` is currently a placeholder with no effect on any active task — commented-out VMware-specific cloud-init tasks exist in `clean_cloudinit.yml` for future use.
@@ -134,6 +141,10 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 ```text
 /etc/cloud/cloud.cfg.d/90_dpkg.cfg       (if cleanpacker_clean_cloudinit)
 /etc/machine-id                          (if cleanpacker_clean_machine_id)
+/etc/systemd/system/cleanpacker-hostkeys.service (if cleanpacker_rebuild_hostkeys)
+/etc/systemd/system/cleanpacker-boot-entries.service (if cleanpacker_clean_machine_id, RedHat family)
+/usr/local/sbin/cleanpacker-boot-entries (if cleanpacker_clean_machine_id, RedHat family)
+/var/lib/cleanpacker/template-machine-id (if cleanpacker_clean_machine_id, RedHat family, removed at first boot)
 /etc/NetworkManager/conf.d/90-dns-none.conf (if cleanpacker_disable_dns_netmanager)
 /var/cache/ansible/<role_name>           (if success_run_flag is true)
 
@@ -144,13 +155,6 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Tag | Scope |
 |-----|-------|
 | `always` | Check tasks, OS variable loading, install dispatcher, and success-run-flag tasks. |
-
-## Handlers
-
-| Handler | Description |
-|---------|--------------|
-| `Reconfig ssh` | Runs `dpkg-reconfigure openssh-server -u` on Debian family, triggered after SSH host keys are removed (`cleanpacker_rebuild_hostkeys`). |
-| `Restart sshd` | Restarts the `sshd` service after host keys have been regenerated. |
 
 ## Examples
 

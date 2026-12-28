@@ -1,0 +1,36 @@
+#!/bin/bash
+{{ ansible_managed | comment }}
+# Renames the boot entries of the template with the machine-id of this machine
+set -euo pipefail
+shopt -s nullglob
+
+state=/var/lib/cleanpacker/template-machine-id
+old=$(cat "$state")
+new=$(cat /etc/machine-id)
+for id in "$old" "$new"; do
+  [[ $id =~ ^[0-9a-f]{32}$ ]] || { echo "invalid machine-id: '$id'" >&2; exit 1; }
+done
+
+if [[ $old != "$new" ]]; then
+  # Rescue kernel: the id is also in the name of its files, and in its entry
+  for file in /boot/*-0-rescue-"$old"* /boot/.*-0-rescue-"$old"*; do
+    [[ $file != *.hmac ]] || sed -i "s/$old/$new/g" "$file"
+    mv -n "$file" "${file/$old/$new}"
+  done
+
+  for entry in /boot/loader/entries/"$old"-*.conf; do
+    sed -i "s/$old/$new/g" "$entry"
+    mv -n "$entry" "${entry/$old/$new}"
+    echo "renamed ${entry##*/}"
+  done
+
+  # Kernel started by default
+  if command -v grub2-editenv >/dev/null; then
+    saved=$(grub2-editenv - list | sed -n 's/^saved_entry=//p')
+    if [[ $saved == "$old"-* ]]; then
+      grub2-editenv - set "saved_entry=${saved/$old/$new}"
+    fi
+  fi
+fi
+
+rm -f "$state"

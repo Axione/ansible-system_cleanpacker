@@ -1,7 +1,12 @@
 ---
+- name: Import clean_boot_entries.yml
+  ansible.builtin.include_tasks: clean_boot_entries.yml
+  when: ansible_facts.os_family == "RedHat"
+
+# Not "src: /dev/null": scp refuses it (transfer_method = scp)
 - name: Truncate /etc/machine-id
   ansible.builtin.copy:
-    src: /dev/null
+    content: ""
     dest: /etc/machine-id
     mode: "0644"
 

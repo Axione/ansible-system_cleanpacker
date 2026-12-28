@@ -1,0 +1,19 @@
+{{ ansible_managed | comment }}
+
+[Unit]
+Description=Generate the SSH host keys of this machine
+# Removed from the template by ansible-system_cleanpacker: nothing to do when there are keys
+ConditionPathExistsGlob=!/etc/ssh/ssh_host_*_key
+{% if ansible_facts.os_family == 'RedHat' %}
+Before=sshd.service sshd-keygen@rsa.service sshd-keygen@ecdsa.service sshd-keygen@ed25519.service
+{% else %}
+# Not ssh.socket: it starts before the ordinary services, systemd would drop one of them to break the loop
+Before=ssh.service sshd-keygen.service
+{% endif %}
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
+
+[Install]
+WantedBy=multi-user.target {{ 'sshd.service' if ansible_facts.os_family == 'RedHat' else 'ssh.service' }}

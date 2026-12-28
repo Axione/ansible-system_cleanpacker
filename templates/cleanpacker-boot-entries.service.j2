@@ -1,0 +1,14 @@
+{{ ansible_managed | comment }}
+
+[Unit]
+Description=Rename the boot entries with the machine-id of this machine
+# Written by ansible-system_cleanpacker in the template, removed by the script: only runs at the first boot of a clone
+ConditionPathExists=/var/lib/cleanpacker/template-machine-id
+RequiresMountsFor=/boot /var/lib/cleanpacker
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cleanpacker-boot-entries
+
+[Install]
+WantedBy=multi-user.target
