@@ -4,8 +4,29 @@
     reboot_timeout: 600
     post_reboot_delay: 10
 
+# apt autoremove always keeps the previous kernel. Only the versions older than the running one: nothing is removed when
+# the host did not boot on its last kernel
+- name: "DEBIAN | List the kernels older than the running one"
+  ansible.builtin.shell: |
+    set -o pipefail
+    # 6.1.0-59-amd64 -> 6.1.0-59, 6.12.41+deb13-cloud-amd64 -> 6.12.41+deb13
+    version() { sed -E 's/^linux-[a-z-]+-([0-9])/\1/; s/(-[a-z][a-z0-9]*)+$//'; }
+    running=$(uname -r | version)
+    dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-*' |
+      awk '$1 == "ii" && $2 ~ /^linux-(image|image-unsigned|headers|modules|modules-extra|tools)-[0-9]/ {print $2}' |
+      while read -r package; do
+        if dpkg --compare-versions "$(version <<< "$package")" lt "$running"; then echo "$package"; fi
+      done
+  args:
+    executable: /bin/bash
+  register: __cleanpacker_old_packages
+  changed_when: false
+  when: ansible_facts.os_family == "Debian"
+
 - name: "DEBIAN | Remove the old kernels"
   ansible.builtin.apt:
+    name: "{{ __cleanpacker_old_packages.stdout_lines }}"
+    state: absent
     autoremove: true
     purge: true
     lock_timeout: 300

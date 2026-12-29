@@ -63,7 +63,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `cleanpacker_reboot` | `false` | Reboot the host before all the other tasks, then remove the old kernels: the image starts once on its new kernel, boot options and hardening before it is sealed. Linux only. |
+| `cleanpacker_reboot` | `false` | Reboot the host before all the other tasks, then remove the kernels older than the running one: the image starts once on its new kernel, boot options and hardening before it is sealed. Linux only. |
 
 ### Logs
 
