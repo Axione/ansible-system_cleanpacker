@@ -1,0 +1,14 @@
+---
+- name: "REDHAT | Unregister the image from Red Hat"
+  ansible.builtin.command: subscription-manager unregister
+  environment:
+    LC_ALL: C
+  register: __cleanpacker_unregister
+  changed_when: __cleanpacker_unregister.rc == 0
+  failed_when:
+    - __cleanpacker_unregister.rc != 0
+    - "'not registered' not in __cleanpacker_unregister.stdout ~ __cleanpacker_unregister.stderr"
+
+- name: "REDHAT | Remove the local subscription identity"
+  ansible.builtin.command: subscription-manager clean
+  changed_when: false

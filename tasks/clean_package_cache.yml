@@ -1,0 +1,12 @@
+---
+- name: "DEBIAN | Delete the downloaded packages"
+  ansible.builtin.command: apt-get clean
+  changed_when: false
+  when: ansible_facts.os_family == "Debian"
+  tags: ['skip_ansible_lint']
+
+- name: "REDHAT | Delete the downloaded packages and metadata"
+  ansible.builtin.command: dnf clean all
+  changed_when: false
+  when: ansible_facts.os_family == "RedHat"
+  tags: ['skip_ansible_lint']

@@ -22,3 +22,17 @@
            -maxdepth, "0", -type, d, -empty, -delete]
   changed_when: false
   failed_when: false
+
+# The journal files cannot be emptied: the folder of the image would also stay in each clone, under its old machine-id
+- name: "Delete the journal of the image"
+  ansible.builtin.command:
+    argv: [find, /var/log/journal, -mindepth, "1", -maxdepth, "1", -type, d, -print, -exec, rm, -rf, "{}", +]
+  register: __cleanpacker_journal
+  changed_when: __cleanpacker_journal.stdout | length > 0
+  failed_when: false
+
+- name: "Empty the logs written during the build"
+  ansible.builtin.command:
+    argv: [find, /var/log, -path, /var/log/journal, -prune, -o,
+           -type, f, "!", -name, ".*", -size, "+0", -print, -exec, truncate, -s, "0", "{}", +]
+  changed_when: false  # dnf, sudo... write in them again at each run

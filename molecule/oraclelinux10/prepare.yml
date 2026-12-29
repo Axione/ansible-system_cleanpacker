@@ -15,6 +15,13 @@
       delay: 10
       when: ansible_facts.os_family == 'Debian'
 
+    - name: Create a log and a journal of the build
+      ansible.builtin.shell: |
+        mkdir -p /var/log/journal/cleanpacker-test
+        echo build > /var/log/cleanpacker-test.log
+        echo build > /var/log/journal/cleanpacker-test/system.journal
+      changed_when: false
+
     - name: Ensure openssh-client is installed
       ansible.builtin.apt:
         name: openssh-client

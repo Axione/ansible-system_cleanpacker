@@ -13,7 +13,7 @@
 
 ## Description
 
-Prepares a system image before finalizing a Packer/template build. Each cleanup action is opt-in (disabled by default) and independent from the others: the role only performs what you explicitly enable — logs truncation, SSH host key regeneration, cloud-init reset, disabling conflicting network services, locale pruning, NetworkManager DNS/ connection cleanup, Consul/machine-id reset, package manager hold removal, and legacy `rc.local` removal.
+Prepares a system image before finalizing a Packer/template build. Each cleanup action is opt-in (disabled by default) and independent from the others: the role only performs what you explicitly enable — logs truncation, SSH host key regeneration, cloud-init reset, disabling conflicting network services, locale pruning, NetworkManager DNS/ connection cleanup, Consul/machine-id reset, package manager hold removal, Red Hat subscription removal, and legacy `rc.local` removal. It can also reboot the image first, to check that it starts.
 
 This role does nothing by default — every cleanup step is gated behind its own `cleanpacker_*` boolean and only runs when explicitly enabled. It complements dedicated roles rather than replacing them: use it for cleanup tasks that are either too small to justify their own role, or that only make sense right before sealing a Packer/template image.
 
@@ -59,11 +59,17 @@ Mean time spent in the role during its CI tests, in a container. The second run 
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Reboot
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `cleanpacker_reboot` | `false` | Reboot the host before all the other tasks, then remove the old kernels: the image starts once on its new kernel, boot options and hardening before it is sealed. Linux only. |
+
 ### Logs
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `cleanpacker_truncate_logs` | `false` | Remove compressed/rotated log files (`*.gz`, `*.xz`, `*log.[0-9]`), files in `/var/log` untouched for more than 10 days, known installer/leftover files and directories (`installer`, `fontconfig.log`, `sysstat`, `salt`, `vmware-imc`, `apparmor`, ...). |
+| `cleanpacker_truncate_logs` | `false` | Remove compressed/rotated log files (`*.gz`, `*.xz`, `*log.[0-9]`), files in `/var/log` untouched for more than 10 days, known installer/leftover files and directories (`installer`, `fontconfig.log`, `sysstat`, `salt`, `vmware-imc`, `apparmor`, ...) and the systemd journal, then empty all the other files of `/var/log`. |
 
 ### SSH
 
@@ -110,6 +116,8 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `cleanpacker_clean_repo_hold` | `"false"` | Clear all package version locks: `yum versionlock clear` on RedHat family, `apt-mark unhold` on every currently held package on Debian family. |
+| `cleanpacker_clean_package_cache` | `false` | Delete the downloaded packages: `apt-get clean` on Debian family, `dnf clean all` on RedHat family. |
+| `cleanpacker_redhat_unregister` | `false` | RedHat only: unregister the image with `subscription-manager` and remove its local identity, otherwise all the clones share it. Each clone must then be registered. The Red Hat repositories are no longer available after it. |
 
 ### Legacy init
 
@@ -128,6 +136,8 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 > With these two options, run the role last and do not start the image again before cloning it: it would get its own keys and machine ID, shared by the next clones. Run the role again in this case. Never enable them on a machine in use.
 >
 > Debian and Ubuntu do not generate missing host keys at boot, neither does the RedHat family when cloud-init is enabled: `sshd` would not start. This is why the role installs `cleanpacker-hostkeys.service`, which does nothing when there are keys.
+>
+> Never enable `cleanpacker_reboot` nor `cleanpacker_redhat_unregister` on a machine in use. They are not tested by Molecule: a container cannot reboot and has no Red Hat subscription.
 >
 > On Windows, only `cleanpacker_rebuild_hostkeys` has an effect.
 >
@@ -169,9 +179,11 @@ Minimal recommended set of options before capturing a VM template image, regardl
   roles:
     - role: ansible-system_cleanpacker # or lotusnoir.base.system_cleanpacker
   vars:
+    cleanpacker_reboot: true
     cleanpacker_rebuild_hostkeys: true
     cleanpacker_clean_machine_id: true
     cleanpacker_truncate_logs: true
+    cleanpacker_clean_package_cache: true
     cleanpacker_remove_rc_local: true
 ```
 

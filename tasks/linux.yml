@@ -1,7 +1,8 @@
 ---
-- name: Import truncate_logs.yml
-  ansible.builtin.import_tasks: truncate_logs.yml
-  when: cleanpacker_truncate_logs | bool
+# Must stay the first one: a reboot after the other tasks would put host keys and a machine-id back in the image
+- name: Import reboot.yml
+  ansible.builtin.import_tasks: reboot.yml
+  when: cleanpacker_reboot | bool
 
 - name: Import clean_cloudinit.yml
   ansible.builtin.import_tasks: clean_cloudinit.yml
@@ -31,6 +32,16 @@
   ansible.builtin.import_tasks: clean_repo_hold.yml
   when: cleanpacker_clean_repo_hold | bool
 
+- name: Import redhat_unregister.yml
+  ansible.builtin.import_tasks: redhat_unregister.yml
+  when:
+    - cleanpacker_redhat_unregister | bool
+    - ansible_facts.distribution == "RedHat"
+
+- name: Import clean_package_cache.yml
+  ansible.builtin.import_tasks: clean_package_cache.yml
+  when: cleanpacker_clean_package_cache | bool
+
 - name: Import remove_rc_local.yml
   ansible.builtin.import_tasks: remove_rc_local.yml
   when: cleanpacker_remove_rc_local | bool
@@ -40,6 +51,11 @@
     name: root
     password_expire_max: "{{ cleanpacker_change_root_max_age }}"
   when: cleanpacker_change_root_max_age | string | length > 0
+
+# After the other tasks: they write in the logs too
+- name: Import truncate_logs.yml
+  ansible.builtin.import_tasks: truncate_logs.yml
+  when: cleanpacker_truncate_logs | bool
 
 # Must stay the last one: the machine has no more host keys until its next boot
 - name: Import rebuild_hostkeys.yml

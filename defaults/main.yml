@@ -1,4 +1,6 @@
 ---
+# Reboots the host: only for an image being built
+cleanpacker_reboot: false
 cleanpacker_truncate_logs: false
 cleanpacker_rebuild_hostkeys: false
 cleanpacker_clean_cloudinit: false
@@ -11,6 +13,8 @@ cleanpacker_locales_keep: ["en", "fr", "sk"]
 cleanpacker_hypervisor: "vmware"  # reserved, not used yet (noqa: role-check)
 cleanpacker_clean_machine_id: "false"
 cleanpacker_clean_repo_hold: "false"
+cleanpacker_clean_package_cache: false
+cleanpacker_redhat_unregister: false
 cleanpacker_remove_rc_local: "false"
 # Days before the root password expires: once expired, the cron jobs of root can stop. Empty: not changed
 cleanpacker_change_root_max_age: ""

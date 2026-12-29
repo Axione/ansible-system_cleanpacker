@@ -5,6 +5,20 @@
   gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
+    - name: Look for logs and packages left in the image
+      ansible.builtin.command: >-
+        find /var/log/cleanpacker-test.log /var/log/journal/cleanpacker-test /var/cache/apt/archives
+        -type f -size +0 ! -name lock
+      register: __cleanpacker_left
+      changed_when: false
+      failed_when: __cleanpacker_left.stdout | length > 0
+
+    - name: Check that the emptied log still exists
+      ansible.builtin.stat:
+        path: /var/log/cleanpacker-test.log
+      register: __cleanpacker_log
+      failed_when: not __cleanpacker_log.stat.exists
+
     - name: Read the target of the dbus machine-id
       ansible.builtin.command: readlink /var/lib/dbus/machine-id
       register: __dbus_machine_id

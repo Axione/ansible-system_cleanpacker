@@ -1,0 +1,21 @@
+---
+- name: "Reboot the image on its new kernel and boot options"
+  ansible.builtin.reboot:
+    reboot_timeout: 600
+    post_reboot_delay: 10
+
+- name: "DEBIAN | Remove the old kernels"
+  ansible.builtin.apt:
+    autoremove: true
+    purge: true
+    lock_timeout: 300
+  when: ansible_facts.os_family == "Debian"
+
+- name: "REDHAT | Remove the old kernels"
+  ansible.builtin.command: dnf -y remove --oldinstallonly
+  register: __cleanpacker_old_kernels
+  changed_when: "'Removed:' in __cleanpacker_old_kernels.stdout"
+  failed_when:
+    - __cleanpacker_old_kernels.rc != 0
+    - "'No old installonly' not in __cleanpacker_old_kernels.stdout ~ __cleanpacker_old_kernels.stderr"
+  when: ansible_facts.os_family == "RedHat"
