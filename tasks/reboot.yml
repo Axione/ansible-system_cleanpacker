@@ -1,8 +1,40 @@
 ---
-- name: "Reboot the image on its new kernel and boot options"
-  ansible.builtin.reboot:
-    reboot_timeout: 600
-    post_reboot_delay: 10
+- name: "CLOUDINIT | Check if it is installed"
+  ansible.builtin.stat:
+    path: /etc/cloud
+  register: __cleanpacker_cloud
+
+- name: "CLOUDINIT | Check if it is already disabled"
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud-init.disabled
+  register: __cleanpacker_cloud_disabled
+
+# An image being built gets no data for cloud-init: it would replace the static address by DHCP, and the image would keep this
+# configuration. Its first start must be the one of the clone
+- name: "Reboot without cloud-init"
+  vars:
+    __cleanpacker_cloud_skip: "{{ __cleanpacker_cloud.stat.exists and not __cleanpacker_cloud_disabled.stat.exists }}"
+  block:
+    - name: "CLOUDINIT | Disable it during the reboot"
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud-init.disabled
+        content: ""
+        owner: root
+        group: root
+        mode: "0644"
+      when: __cleanpacker_cloud_skip | bool
+
+    - name: "Reboot the image on its new kernel and boot options"
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        post_reboot_delay: 10
+
+  always:
+    - name: "CLOUDINIT | Enable it for the clones"
+      ansible.builtin.file:
+        path: /etc/cloud/cloud-init.disabled
+        state: absent
+      when: __cleanpacker_cloud_skip | bool
 
 # apt autoremove always keeps the previous kernel. Only the versions older than the running one: nothing is removed when
 # the host did not boot on its last kernel
