@@ -25,3 +25,4 @@
           - fr
         cleanpacker_clean_machine_id: true
         cleanpacker_clean_package_cache: true
+        cleanpacker_disable_services: true

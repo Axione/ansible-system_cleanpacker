@@ -87,7 +87,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `cleanpacker_disable_services` | `false` | On Ubuntu 22+ only: disable and mask `systemd-networkd-wait-online.service` and `systemd-resolved.service`, which otherwise conflict with `cleanpacker_disable_dns_netmanager` or slow down boot on templated images. |
+| `cleanpacker_disable_services` | `false` | On Ubuntu 22+ only: disable and mask `systemd-networkd-wait-online.service` and `systemd-resolved.service` (with its sockets), which otherwise conflict with `cleanpacker_disable_dns_netmanager` or slow down boot on templated images, and `fwupd-refresh.timer` and `motd-news.timer`, which fail without direct access to the Internet. |
 | `cleanpacker_disable_dns_netmanager` | `false` | If `/etc/NetworkManager/` exists: disable DNS management by NetworkManager (`dns=none` in `90-dns-none.conf`) and remove all stored connection profiles under `/etc/NetworkManager/system-connections/`. |
 
 ### Locales

@@ -4,14 +4,26 @@
     - ansible_facts.distribution == 'Ubuntu'
     - ansible_facts.distribution_major_version | int >= 22
   block:
-    - name: "UBUNTU22+ | Disable systemd-networkd-wait-online and ensure its masked"
-      ansible.builtin.systemd_service:
-        name: systemd-networkd-wait-online.service
-        enabled: false
-        masked: true
+    - name: "UBUNTU22+ | Look for the units to disable"
+      ansible.builtin.stat:
+        path: "/usr/lib/systemd/system/{{ item }}"
+        get_checksum: false
+      loop:
+        - systemd-networkd-wait-online.service
+        - systemd-resolved.service
+        # Without their service, they fail at each boot (Ubuntu 26)
+        - systemd-resolved-monitor.socket
+        - systemd-resolved-varlink.socket
+        # They only download from the Internet: firmware updates and news of Ubuntu
+        - fwupd-refresh.timer
+        - motd-news.timer
+      register: __cleanpacker_units
 
-    - name: "UBUNTU22+ | Disable systemd-resolved and ensure its masked"
+    - name: "UBUNTU22+ | Disable them and ensure they are masked"
       ansible.builtin.systemd_service:
-        name: systemd-resolved.service
+        name: "{{ item.item }}"
         enabled: false
         masked: true
+      loop: "{{ __cleanpacker_units.results | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item }}"

@@ -5,6 +5,16 @@
   gather_subset: ['!all', network]
   any_errors_fatal: true
   tasks:
+    - name: Look for units which are not masked
+      ansible.builtin.shell: >-
+        for unit in systemd-resolved.service systemd-resolved-monitor.socket systemd-resolved-varlink.socket
+        fwupd-refresh.timer motd-news.timer; do
+        [ ! -e "/usr/lib/systemd/system/$unit" ] || [ "$(systemctl is-enabled "$unit")" = masked ] || echo "$unit"; done
+      register: __not_masked
+      changed_when: false
+      failed_when: __not_masked.stdout | length > 0
+      when: ansible_facts.distribution == 'Ubuntu'
+
     - name: Look for logs and packages left in the image
       ansible.builtin.command: >-
         find /var/log/cleanpacker-test.log /var/log/journal/cleanpacker-test /var/cache/apt/archives
